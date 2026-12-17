@@ -246,7 +246,14 @@ const CRITERIA_TOOL = {
         items: {
           type: 'object',
           properties: {
-            questionId: { type: 'string' },
+            areaName: {
+              type: 'string',
+              description: 'The exact areaName string from the question list (e.g. "Reading").',
+            },
+            questionNo: {
+              type: 'number',
+              description: 'The exact questionNo from the question list for this area (restarts at 1 in every area).',
+            },
             answerKey: {
               type: 'string',
               description: 'The correct answer for this question, as it should be compared against a student answer. Omit if not found in the material.',
@@ -256,7 +263,7 @@ const CRITERIA_TOOL = {
               description: 'Grading rubric / criteria for this question (written or rubric-scored items). Omit if not found.',
             },
           },
-          required: ['questionId'],
+          required: ['areaName', 'questionNo'],
         },
       },
     },
@@ -460,11 +467,15 @@ export async function gradeSubmission(submissionId: number): Promise<void> {
 }
 
 function describeQuestionsForCriteria(questions: QuestionInfo[]): string {
-  const lines: string[] = ['QUESTIONS TO FILL IN (use the attached answer key / rubric material):', ''];
+  const lines: string[] = [
+    'QUESTIONS TO FILL IN (use the attached answer key / rubric material). ' +
+      'Identify each question ONLY by its areaName + questionNo exactly as printed below.',
+    '',
+  ];
   for (const q of questions) {
     const name = q.label ? `${q.question_no} (${q.label})` : `${q.question_no}`;
     lines.push(
-      `- questionId: ${q.id} | area: ${q.area_name} | Q${name} | type: ${q.question_type} | max: ${Number(q.max_score)}` +
+      `- area: "${q.area_name}" | questionNo: ${q.question_no} | Q${name} | type: ${q.question_type} | max: ${Number(q.max_score)}` +
         (q.answer_key ? ` | current answer key: ${q.answer_key}` : '') +
         (q.rubric_text ? ` | current rubric: ${q.rubric_text}` : '')
     );
@@ -474,8 +485,16 @@ function describeQuestionsForCriteria(questions: QuestionInfo[]): string {
 
 function callClaudeCriteria(
   content: Record<string, unknown>[]
-): Promise<{ result: { questions: { questionId: string; answerKey?: string; rubricText?: string }[] }; model: string }> {
+): Promise<{
+  result: { questions: { areaName: string; questionNo: number; answerKey?: string; rubricText?: string }[] };
+  model: string;
+}> {
   return callClaudeTool(content, CRITERIA_SYSTEM_PROMPT, CRITERIA_TOOL);
+}
+
+/** area 이름 비교용 정규화 (대소문자/앞뒤 공백 차이로 인한 매칭 실패 방지) */
+function normAreaName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 export interface AutofillCriteriaResult {
@@ -538,12 +557,15 @@ export async function autofillExamCriteria(examId: number): Promise<AutofillCrit
   content.push({ type: 'text', text: describeQuestionsForCriteria(questions) });
 
   const { result } = await callClaudeCriteria(content);
-  const byId = new Map<string, { answerKey?: string; rubricText?: string }>();
-  for (const r of result.questions || []) byId.set(String(r.questionId), r);
+  const byKey = new Map<string, { answerKey?: string; rubricText?: string }>();
+  for (const r of result.questions || []) {
+    if (!r || typeof r.areaName !== 'string' || !Number.isFinite(Number(r.questionNo))) continue;
+    byKey.set(`${normAreaName(r.areaName)}__${Number(r.questionNo)}`, r);
+  }
 
   let updatedCount = 0;
   for (const q of questions) {
-    const r = byId.get(String(q.id));
+    const r = byKey.get(`${normAreaName(q.area_name)}__${q.question_no}`);
     const newAnswerKey = r?.answerKey?.trim();
     const newRubric = r?.rubricText?.trim();
     if (!newAnswerKey && !newRubric) continue;
