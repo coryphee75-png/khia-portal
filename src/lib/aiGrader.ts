@@ -8,6 +8,7 @@
  */
 import { readFile } from 'fs/promises';
 import path from 'path';
+import mammoth from 'mammoth';
 import { getClient, query, queryOne } from './db';
 import { getFileExtension, QuestionType, SCAN_FILE_TYPES } from './grading';
 import { CRITERIA_SYSTEM_PROMPT, GRADING_SYSTEM_PROMPT } from './gradingPrompt';
@@ -100,7 +101,7 @@ async function shrinkImage(data: Buffer): Promise<Buffer | null> {
   }
 }
 
-/** "시험 자료"(답지/루브릭)로 올린 파일 중 AI가 직접 읽을 수 있는 형식(PDF/이미지/txt)만 Claude 입력 블록으로 변환 */
+/** "시험 자료"(답지/루브릭)로 올린 파일 중 AI가 직접 읽을 수 있는 형식(PDF/이미지/워드(.docx)/txt)만 Claude 입력 블록으로 변환 */
 const CRITERIA_DOC_TYPES: Record<string, string> = { pdf: 'application/pdf' };
 const CRITERIA_IMAGE_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -119,6 +120,24 @@ async function referenceFileToBlock(
   if (ext === 'txt') {
     const data = await readStoredFile(url, fileName);
     return { text: data.toString('utf-8').slice(0, 20000) };
+  }
+  // 워드(.docx) 답지/루브릭: 텍스트만 추출해서 보냄 (표/박스 서식은 사라지지만 글자 내용은 그대로 전달됨)
+  if (ext === 'docx') {
+    const data = await readStoredFile(url, fileName);
+    try {
+      const { value } = await mammoth.extractRawText({ buffer: data });
+      const text = value.trim();
+      if (!text) {
+        return {
+          skipReason: `"${fileName}"에서 글자를 찾지 못했습니다. (표/그림으로만 되어 있다면 PDF나 사진으로 다시 올려주세요)`,
+        };
+      }
+      return { text: text.slice(0, 20000) };
+    } catch {
+      return {
+        skipReason: `"${fileName}" 파일을 열지 못했습니다. (옛 버전 .doc이거나 손상된 파일일 수 있습니다 - .docx 또는 PDF로 다시 올려주세요)`,
+      };
+    }
   }
   if (CRITERIA_DOC_TYPES[ext]) {
     const data = await readStoredFile(url, fileName);
@@ -144,7 +163,7 @@ async function referenceFileToBlock(
     };
   }
   return {
-    skipReason: `"${fileName}" 형식은 AI가 직접 읽을 수 없습니다. (PDF 또는 사진(JPG/PNG)으로 다시 올려주시면 자동 인식됩니다)`,
+    skipReason: `"${fileName}" 형식은 AI가 아직 직접 읽을 수 없습니다. (한글(.hwp/.hwpx)·엑셀·파워포인트는 지원되지 않습니다 - PDF, 사진(JPG/PNG), 또는 워드(.docx)로 다시 올려주시면 자동 인식됩니다)`,
   };
 }
 
