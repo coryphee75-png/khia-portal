@@ -90,9 +90,11 @@ export default function DashboardPage() {
               </span>
             </div>
             <div className={styles.stat}>
-              <span className={styles.statLabel}>평균 등급</span>
+              <span className={styles.statLabel}>수행률</span>
               <span className={styles.statValue}>
-                {dashboardData?.statistics.averageGrade?.toFixed(1) || 'N/A'}
+                {dashboardData?.statistics.performanceRate !== undefined
+                  ? `${dashboardData.statistics.performanceRate.toFixed(1)}%`
+                  : 'N/A'}
               </span>
             </div>
           </div>
@@ -121,14 +123,17 @@ export default function DashboardPage() {
           </Link>
         </Card>
 
-        {/* 최근 수업일지 */}
-        <Card variant="elevated" title="최근 수업일지">
+        {/* 알림장 */}
+        <Card variant="elevated" title="알림장">
           <div className={styles.itemList}>
             {dashboardData?.recentNotes && dashboardData.recentNotes.length > 0 ? (
               <ul>
                 {dashboardData.recentNotes.slice(0, 3).map((note) => (
                   <li key={note.id}>
-                    <div className={styles.itemTitle}>{note.subject}</div>
+                    <div className={styles.itemTitle}>
+                      {note.content.slice(0, 30)}
+                      {note.content.length > 30 ? '...' : ''}
+                    </div>
                     <div className={styles.itemMeta}>
                       {new Date(note.date).toLocaleDateString()} • {note.teacher}
                     </div>
@@ -136,7 +141,7 @@ export default function DashboardPage() {
                 ))}
               </ul>
             ) : (
-              <p>최근 수업일지가 없습니다.</p>
+              <p>등록된 알림장이 없습니다.</p>
             )}
           </div>
           <Link href={ROUTES.NOTES} className={styles.moreLink}>
@@ -144,8 +149,8 @@ export default function DashboardPage() {
           </Link>
         </Card>
 
-        {/* 최근 평가 */}
-        <Card variant="elevated" title="최근 평가">
+        {/* 영어 성적표 */}
+        <Card variant="elevated" title="영어 성적표">
           <div className={styles.itemList}>
             {dashboardData?.recentEvaluations && dashboardData.recentEvaluations.length > 0 ? (
               <ul>
@@ -162,7 +167,7 @@ export default function DashboardPage() {
                 ))}
               </ul>
             ) : (
-              <p>최근 평가가 없습니다.</p>
+              <p>등록된 성적표가 없습니다.</p>
             )}
           </div>
           <Link href={ROUTES.EVALUATIONS} className={styles.moreLink}>
@@ -174,9 +179,9 @@ export default function DashboardPage() {
       {/* 빠른 링크 */}
       <div className={styles.quickLinks}>
         <Link href={ROUTES.ALBUMS}>앨범</Link>
-        <Link href={ROUTES.NOTES}>수업일지</Link>
+        <Link href={ROUTES.NOTES}>알림장</Link>
         <Link href={ROUTES.HOMEWORKS}>숙제</Link>
-        <Link href={ROUTES.EVALUATIONS}>평가</Link>
+        <Link href={ROUTES.EVALUATIONS}>성적표</Link>
       </div>
     </div>
   );

@@ -32,19 +32,18 @@ export interface Homework {
   updatedAt: Date;
 }
 
-// 수업일지
+// 알림장 (Note) - 학생마다 하루에 한 건
 export interface Note {
   id: string;
   childId: string;
   date: Date;
-  subject: string;
   content: string;
   teacher: string;
   attachments?: string[];
   createdAt: Date;
 }
 
-// 수업일지 댓글
+// 알림장 댓글
 export interface NoteComment {
   id: string;
   noteId: string;
@@ -100,7 +99,7 @@ export interface DashboardStatistics {
   totalHomeworks: number;
   completedHomeworks: number;
   pendingHomeworks: number;
-  averageGrade: number;
+  performanceRate: number; // 수행률(%) = 완료 숙제 / 전체 숙제 * 100
   lastUpdate: Date;
 }
 
@@ -128,7 +127,7 @@ export interface StudentDashboardData {
   statistics: {
     totalHomeworks: number;
     completedHomeworks: number;
-    averageGrade: number;
+    performanceRate: number; // 수행률(%) = 완료 숙제 / 전체 숙제 * 100
   };
 }
 

@@ -34,6 +34,8 @@ export default function ExamDetailPage() {
   const [blobEnabled, setBlobEnabled] = useState(false);
   const [busyKinds, setBusyKinds] = useState<ExamFileKind[]>([]);
   const [rulesVersion, setRulesVersion] = useState(0);
+  const [autofilling, setAutofilling] = useState(false);
+  const [autofillMessage, setAutofillMessage] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -106,6 +108,30 @@ export default function ExamDetailPage() {
     router.push('/grading');
   };
 
+  const handleAutofill = async () => {
+    setAutofillMessage('');
+    setFileError('');
+    setAutofilling(true);
+    try {
+      const res = await fetch(`/api/grading/exams/${examId}/autofill-criteria`, { method: 'POST' });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result?.error || '자동 채우기에 실패했습니다.');
+      const { updatedCount, skippedFiles } = result.data as {
+        updatedCount: number;
+        skippedFiles: string[];
+      };
+      await load();
+      setAutofillMessage(
+        `${updatedCount}개 문항에 정답/루브릭을 채워 넣었습니다. 아래 표에서 확인하고, 고칠 부분이 있으면 "시험 수정"에서 바꿔주세요.` +
+          (skippedFiles.length ? ` ${skippedFiles.join(' ')}` : '')
+      );
+    } catch (e) {
+      setAutofillMessage(e instanceof Error ? e.message : '자동 채우기 중 오류가 발생했습니다.');
+    } finally {
+      setAutofilling(false);
+    }
+  };
+
   if (loading) return <div className={styles.status}>로딩 중...</div>;
 
   if (error || !exam) {
@@ -143,9 +169,14 @@ export default function ExamDetailPage() {
             {exam.createdByName && <span>· 작성 {exam.createdByName}</span>}
           </div>
         </div>
-        <button type="button" className={styles.dangerBtn} onClick={handleDelete}>
-          시험 삭제
-        </button>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <Link href={`/grading/${examId}/edit`} className={styles.ghostBtn}>
+            시험 수정
+          </Link>
+          <button type="button" className={styles.dangerBtn} onClick={handleDelete}>
+            시험 삭제
+          </button>
+        </div>
       </div>
 
       <div className={styles.summaryGrid}>
@@ -209,7 +240,17 @@ export default function ExamDetailPage() {
 
       <div className={styles.sectionTitle}>
         <h2>영역 및 정답</h2>
+        {exam.files.some((f) => f.kind === 'answer_key' || f.kind === 'rubric') && (
+          <button type="button" className={styles.ghostBtn} onClick={handleAutofill} disabled={autofilling}>
+            {autofilling ? 'AI가 분석 중...' : 'AI로 정답/루브릭 자동 채우기'}
+          </button>
+        )}
       </div>
+      <p className={styles.subtitle} style={{ marginTop: '-0.4rem', marginBottom: '0.75rem' }}>
+        위 &ldquo;시험 자료&rdquo;에 올린 답지·루브릭 파일(PDF/사진)을 AI가 한 번 읽어서, 아래 표의 정답/루브릭 칸을 자동으로
+        채워줍니다. 찾지 못한 문항은 그대로 비워두니, 채운 뒤에는 꼭 내용을 확인해주세요.
+      </p>
+      {autofillMessage && <div className={styles.card} style={{ marginBottom: '0.75rem' }}>{autofillMessage}</div>}
 
       {exam.areas.map((area) => (
         <div key={area.id} className={`${styles.card} ${styles.areaCard}`}>

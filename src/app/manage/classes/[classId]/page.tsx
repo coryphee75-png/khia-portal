@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
-import { getDashboardRoute } from '@/lib/constants';
+import { getDashboardRoute, HOMEWORK_CATEGORIES, SUBJECT_AREAS, gradeFromScore } from '@/lib/constants';
 import { Homework, Note, Evaluation, Album } from '@/types';
 import CommentThread from '@/components/common/CommentThread';
 import styles from './page.module.css';
@@ -140,12 +140,12 @@ function HomeworkSection({
   onChange: () => void;
 }) {
   const [editing, setEditing] = useState<Homework | 'new' | null>(null);
-  const [form, setForm] = useState({ title: '', description: '', subject: '', dueDate: '', status: 'pending' });
+  const [form, setForm] = useState({ title: '', description: '', subject: HOMEWORK_CATEGORIES[0] as string, dueDate: '', status: 'pending' });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
 
   const startNew = () => {
-    setForm({ title: '', description: '', subject: '', dueDate: '', status: 'pending' });
+    setForm({ title: '', description: '', subject: HOMEWORK_CATEGORIES[0], dueDate: '', status: 'pending' });
     setErr('');
     setEditing('new');
   };
@@ -224,11 +224,16 @@ function HomeworkSection({
       {editing && (
         <div className={styles.form}>
           {err && <div className={styles.formError}>{err}</div>}
-          <input
-            placeholder="과목"
+          <select
             value={form.subject}
             onChange={(e) => setForm({ ...form, subject: e.target.value })}
-          />
+          >
+            {HOMEWORK_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
           <input
             placeholder="제목"
             value={form.title}
@@ -261,7 +266,7 @@ function HomeworkSection({
   );
 }
 
-/* ---------------- 수업일지 ---------------- */
+/* ---------------- 알림장 (Note) ---------------- */
 
 function NoteSection({
   childId,
@@ -272,19 +277,22 @@ function NoteSection({
   items: Note[];
   onChange: () => void;
 }) {
+  const todayStr = toDateInput(new Date());
   const [editing, setEditing] = useState<Note | 'new' | null>(null);
-  const [form, setForm] = useState({ date: '', subject: '', content: '', teacher: '' });
+  const [form, setForm] = useState({ date: todayStr, content: '', teacher: '' });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
 
+  const todayNote = items.find((n) => toDateInput(n.date) === todayStr) || null;
+
   const startNew = () => {
-    setForm({ date: '', subject: '', content: '', teacher: '' });
+    setForm({ date: todayStr, content: '', teacher: '' });
     setErr('');
     setEditing('new');
   };
   const startEdit = (note: Note) => {
-    setForm({ date: toDateInput(note.date), subject: note.subject, content: note.content, teacher: note.teacher });
+    setForm({ date: toDateInput(note.date), content: note.content, teacher: note.teacher });
     setErr('');
     setEditing(note);
   };
@@ -312,7 +320,7 @@ function NoteSection({
   };
 
   const remove = async (id: string) => {
-    if (!confirm('이 수업일지를 삭제하시겠습니까?')) return;
+    if (!confirm('이 알림장을 삭제하시겠습니까?')) return;
     const res = await fetch(`/api/content/notes/${id}`, { method: 'DELETE' });
     const result = await res.json();
     if (!res.ok || !result.success) {
@@ -322,24 +330,32 @@ function NoteSection({
     onChange();
   };
 
+  const sortedItems = [...items].sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  );
+
   return (
     <div className={styles.section}>
       <div className={styles.sectionHeader}>
-        <h3>수업일지</h3>
-        <button className={styles.addBtn} onClick={startNew}>
-          + 추가
-        </button>
+        <h3>알림장</h3>
+        {todayNote ? (
+          <button className={styles.addBtn} onClick={() => startEdit(todayNote)}>
+            오늘 알림장 수정
+          </button>
+        ) : (
+          <button className={styles.addBtn} onClick={startNew}>
+            + 오늘 알림장 작성
+          </button>
+        )}
       </div>
       <ul className={styles.itemList}>
-        {items.map((note) => (
+        {sortedItems.map((note) => (
           <li key={note.id} className={styles.item} style={{ flexDirection: 'column', alignItems: 'stretch' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
               <div>
-                <strong>{note.subject}</strong> — {note.content.slice(0, 40)}
+                <strong>{toDateInput(note.date)}</strong> — {note.content.slice(0, 40)}
                 {note.content.length > 40 ? '...' : ''}
-                <div className={styles.itemMeta}>
-                  {toDateInput(note.date)} · {note.teacher}
-                </div>
+                <div className={styles.itemMeta}>{note.teacher}</div>
               </div>
               <div className={styles.itemActions}>
                 <button
@@ -354,7 +370,7 @@ function NoteSection({
             {openCommentsId === note.id && <CommentThread noteId={note.id} />}
           </li>
         ))}
-        {items.length === 0 && <li className={styles.emptyItem}>등록된 수업일지가 없습니다.</li>}
+        {items.length === 0 && <li className={styles.emptyItem}>작성된 알림장이 없습니다.</li>}
       </ul>
 
       {editing && (
@@ -366,17 +382,12 @@ function NoteSection({
             onChange={(e) => setForm({ ...form, date: e.target.value })}
           />
           <input
-            placeholder="과목"
-            value={form.subject}
-            onChange={(e) => setForm({ ...form, subject: e.target.value })}
-          />
-          <input
             placeholder="작성자(선생님 이름)"
             value={form.teacher}
             onChange={(e) => setForm({ ...form, teacher: e.target.value })}
           />
           <textarea
-            placeholder="내용"
+            placeholder="오늘의 코멘트를 남겨주세요"
             value={form.content}
             onChange={(e) => setForm({ ...form, content: e.target.value })}
           />
@@ -404,12 +415,12 @@ function EvaluationSection({
   onChange: () => void;
 }) {
   const [editing, setEditing] = useState<Evaluation | 'new' | null>(null);
-  const [form, setForm] = useState({ date: '', subject: '', score: '', grade: '', comments: '' });
+  const [form, setForm] = useState({ date: '', subject: SUBJECT_AREAS[0] as string, score: '', grade: '', comments: '' });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
 
   const startNew = () => {
-    setForm({ date: '', subject: '', score: '', grade: '', comments: '' });
+    setForm({ date: '', subject: SUBJECT_AREAS[0], score: '', grade: '', comments: '' });
     setErr('');
     setEditing('new');
   };
@@ -490,22 +501,28 @@ function EvaluationSection({
             value={form.date}
             onChange={(e) => setForm({ ...form, date: e.target.value })}
           />
-          <input
-            placeholder="과목"
+          <select
             value={form.subject}
             onChange={(e) => setForm({ ...form, subject: e.target.value })}
-          />
+          >
+            {SUBJECT_AREAS.map((area) => (
+              <option key={area} value={area}>
+                {area}
+              </option>
+            ))}
+          </select>
           <input
             type="number"
             placeholder="점수"
             value={form.score}
-            onChange={(e) => setForm({ ...form, score: e.target.value })}
+            onChange={(e) => {
+              const score = e.target.value;
+              setForm({ ...form, score, grade: score === '' ? '' : gradeFromScore(Number(score)) });
+            }}
           />
-          <input
-            placeholder="등급 (예: A+, B, ...)"
-            value={form.grade}
-            onChange={(e) => setForm({ ...form, grade: e.target.value })}
-          />
+          <div className={styles.itemMeta}>
+            자동 계산된 등급: <strong>{form.grade || '-'}</strong>
+          </div>
           <textarea
             placeholder="코멘트"
             value={form.comments}

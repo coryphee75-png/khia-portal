@@ -61,14 +61,11 @@ export async function GET(req: NextRequest): Promise<NextResponse<ApiResponse<Da
         total_homeworks: string;
         completed_homeworks: string;
         pending_homeworks: string;
-        average_grade: string | null;
       }>(
         `SELECT
            COUNT(h.id) AS total_homeworks,
            COUNT(h.id) FILTER (WHERE h.status = 'completed') AS completed_homeworks,
-           COUNT(h.id) FILTER (WHERE h.status = 'pending') AS pending_homeworks,
-           (SELECT AVG(e.score) FROM evaluations e
-              JOIN children c2 ON e.child_id = c2.id WHERE c2.parent_id = $1) AS average_grade
+           COUNT(h.id) FILTER (WHERE h.status = 'pending') AS pending_homeworks
          FROM homeworks h
          JOIN children c ON h.child_id = c.id
          WHERE c.parent_id = $1`,
@@ -77,6 +74,10 @@ export async function GET(req: NextRequest): Promise<NextResponse<ApiResponse<Da
     ]);
 
     const stats = statsRows[0];
+    const totalHomeworks = Number(stats?.total_homeworks || 0);
+    const completedHomeworks = Number(stats?.completed_homeworks || 0);
+    const performanceRate =
+      totalHomeworks > 0 ? Math.round((completedHomeworks / totalHomeworks) * 1000) / 10 : 0;
 
     const dashboardData: DashboardData = {
       children: childRows.map(mapChild),
@@ -84,10 +85,10 @@ export async function GET(req: NextRequest): Promise<NextResponse<ApiResponse<Da
       recentNotes: noteRows.map(mapNote),
       recentEvaluations: evaluationRows.map(mapEvaluation),
       statistics: {
-        totalHomeworks: Number(stats?.total_homeworks || 0),
-        completedHomeworks: Number(stats?.completed_homeworks || 0),
+        totalHomeworks,
+        completedHomeworks,
         pendingHomeworks: Number(stats?.pending_homeworks || 0),
-        averageGrade: stats?.average_grade ? Math.round(Number(stats.average_grade) * 10) / 10 : 0,
+        performanceRate,
         lastUpdate: new Date(),
       },
     };

@@ -40,7 +40,7 @@ export async function GET(req: NextRequest): Promise<NextResponse<ApiResponse<St
         homeworks: [],
         recentNotes: [],
         recentEvaluations: [],
-        statistics: { totalHomeworks: 0, completedHomeworks: 0, averageGrade: 0 },
+        statistics: { totalHomeworks: 0, completedHomeworks: 0, performanceRate: 0 },
       };
       return NextResponse.json({ success: true, data: emptyData });
     }
@@ -61,27 +61,28 @@ export async function GET(req: NextRequest): Promise<NextResponse<ApiResponse<St
       queryOne<{
         total_homeworks: string;
         completed_homeworks: string;
-        average_grade: string | null;
       }>(
         `SELECT
            COUNT(h.id) AS total_homeworks,
-           COUNT(h.id) FILTER (WHERE h.status = 'completed') AS completed_homeworks,
-           (SELECT AVG(score) FROM evaluations WHERE child_id = $1) AS average_grade
+           COUNT(h.id) FILTER (WHERE h.status = 'completed') AS completed_homeworks
          FROM homeworks h WHERE h.child_id = $1`,
         [child.id]
       ),
     ]);
+
+    const totalHomeworks = Number(statsRow?.total_homeworks || 0);
+    const completedHomeworks = Number(statsRow?.completed_homeworks || 0);
+    const performanceRate =
+      totalHomeworks > 0 ? Math.round((completedHomeworks / totalHomeworks) * 1000) / 10 : 0;
 
     const dashboardData: StudentDashboardData = {
       homeworks: homeworkRows.map(mapHomework),
       recentNotes: noteRows.map(mapNote),
       recentEvaluations: evaluationRows.map(mapEvaluation),
       statistics: {
-        totalHomeworks: Number(statsRow?.total_homeworks || 0),
-        completedHomeworks: Number(statsRow?.completed_homeworks || 0),
-        averageGrade: statsRow?.average_grade
-          ? Math.round(Number(statsRow.average_grade) * 10) / 10
-          : 0,
+        totalHomeworks,
+        completedHomeworks,
+        performanceRate,
       },
     };
 

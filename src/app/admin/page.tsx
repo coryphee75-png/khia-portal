@@ -118,7 +118,7 @@ export default function AdminPage() {
         subtitle="반과 사용자를 관리하고 학원 소식을 확인해보세요."
       />
       <p className={styles.subtitle}>
-        반을 만들고 담당 선생님을 배정하세요. 배정된 선생님은 해당 반의 숙제/수업일지/평가/앨범을 관리할 수 있습니다.
+        반을 만들고 담당 선생님을 배정하세요. 배정된 선생님은 해당 반의 숙제/알림장/평가/앨범을 관리할 수 있습니다.
         <Link href="/admin/users">사용자 관리 (선생님·학부모·학생 등록) →</Link>
       </p>
 

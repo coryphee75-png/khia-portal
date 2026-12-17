@@ -158,7 +158,7 @@ export function formatFileSize(bytes: number | null): string {
   return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 }
 
-/** 시험 생성 요청 body */
+/** 시험 생성/수정 요청 body (수정 시에는 영역·문항에 기존 id를 함께 보내면 채점 결과를 유지한 채 내용만 바뀝니다) */
 export interface CreateExamInput {
   title: string;
   examType: ExamType;
@@ -166,8 +166,10 @@ export interface CreateExamInput {
   branch?: Branch;
   examDate?: string | null;
   areas: {
+    id?: string;
     name: string;
     questions: {
+      id?: string;
       maxScore: number;
       questionType?: QuestionType;
       label?: string;

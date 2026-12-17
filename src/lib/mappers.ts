@@ -64,7 +64,6 @@ export interface NoteRow {
   id: number;
   child_id: number;
   date: Date;
-  subject: string;
   content: string;
   teacher: string;
   attachments: string[] | null;
@@ -76,7 +75,6 @@ export function mapNote(row: NoteRow): Note {
     id: String(row.id),
     childId: String(row.child_id),
     date: row.date,
-    subject: row.subject,
     content: row.content,
     teacher: row.teacher,
     attachments: row.attachments || undefined,

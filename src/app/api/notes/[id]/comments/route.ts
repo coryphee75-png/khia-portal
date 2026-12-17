@@ -6,10 +6,10 @@ import { ApiResponse, NoteComment } from '@/types';
 import { NoteCommentRow, mapNoteComment } from '@/lib/mappers';
 
 /**
- * 수업일지 댓글 - 학부모 ↔ 담임선생님(및 관리자) 소통
+ * 알림장 댓글 - 학부모 ↔ 담임선생님(및 관리자) 소통
  * - GET: 댓글 목록 조회
  * - POST: 댓글 작성
- * 접근 권한: 그 수업일지가 속한 학생을 볼 수 있는 사람만 (학부모 본인 자녀 / 담당 선생님 / 관리자)
+ * 접근 권한: 그 알림장이 속한 학생을 볼 수 있는 사람만 (학부모 본인 자녀 / 담당 선생님 / 관리자)
  */
 
 async function getOwningChildId(noteId: number): Promise<number | null> {
@@ -36,7 +36,7 @@ export async function GET(
 
   const childId = await getOwningChildId(noteId);
   if (childId === null) {
-    return NextResponse.json({ success: false, error: '수업일지를 찾을 수 없습니다.' }, { status: 404 });
+    return NextResponse.json({ success: false, error: '알림장을 찾을 수 없습니다.' }, { status: 404 });
   }
   if (!(await canAccessChild(session, childId))) {
     return NextResponse.json({ success: false, error: '접근 권한이 없습니다.' }, { status: 403 });
@@ -76,7 +76,7 @@ export async function POST(
 
   const childId = await getOwningChildId(noteId);
   if (childId === null) {
-    return NextResponse.json({ success: false, error: '수업일지를 찾을 수 없습니다.' }, { status: 404 });
+    return NextResponse.json({ success: false, error: '알림장을 찾을 수 없습니다.' }, { status: 404 });
   }
   if (!(await canAccessChild(session, childId))) {
     return NextResponse.json({ success: false, error: '접근 권한이 없습니다.' }, { status: 403 });

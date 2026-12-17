@@ -10,7 +10,7 @@ import { queryOne } from './db';
 type MinimalSession = Pick<Session, 'user'> | null | undefined;
 
 /**
- * 특정 학생(child)의 콘텐츠(숙제/수업일지/평가/앨범)를 관리할 수 있는지 확인
+ * 특정 학생(child)의 콘텐츠(숙제/알림장/평가/앨범)를 관리할 수 있는지 확인
  */
 export async function canManageChild(
   session: MinimalSession,

@@ -68,9 +68,11 @@ export default function StudentDashboardPage() {
               </span>
             </div>
             <div className={styles.stat}>
-              <span className={styles.statLabel}>평균 등급</span>
+              <span className={styles.statLabel}>수행률</span>
               <span className={styles.statValue}>
-                {dashboardData?.statistics.averageGrade?.toFixed(1) || 'N/A'}
+                {dashboardData?.statistics.performanceRate !== undefined
+                  ? `${dashboardData.statistics.performanceRate.toFixed(1)}%`
+                  : 'N/A'}
               </span>
             </div>
           </div>
@@ -96,8 +98,8 @@ export default function StudentDashboardPage() {
           </div>
         </Card>
 
-        {/* 최근 성적 */}
-        <Card variant="elevated" title="최근 성적">
+        {/* 영어 성적표 */}
+        <Card variant="elevated" title="영어 성적표">
           <div className={styles.itemList}>
             {dashboardData?.recentEvaluations && dashboardData.recentEvaluations.length > 0 ? (
               <ul>
@@ -114,19 +116,22 @@ export default function StudentDashboardPage() {
                 ))}
               </ul>
             ) : (
-              <p>최근 성적이 없습니다.</p>
+              <p>등록된 성적표가 없습니다.</p>
             )}
           </div>
         </Card>
 
-        {/* 최근 수업일지 */}
-        <Card variant="elevated" title="최근 수업일지">
+        {/* 알림장 */}
+        <Card variant="elevated" title="알림장">
           <div className={styles.itemList}>
             {dashboardData?.recentNotes && dashboardData.recentNotes.length > 0 ? (
               <ul>
                 {dashboardData.recentNotes.map((note) => (
                   <li key={note.id}>
-                    <div className={styles.itemTitle}>{note.subject}</div>
+                    <div className={styles.itemTitle}>
+                      {note.content.slice(0, 30)}
+                      {note.content.length > 30 ? '...' : ''}
+                    </div>
                     <div className={styles.itemMeta}>
                       {new Date(note.date).toLocaleDateString()} • {note.teacher}
                     </div>
@@ -134,7 +139,7 @@ export default function StudentDashboardPage() {
                 ))}
               </ul>
             ) : (
-              <p>최근 수업일지가 없습니다.</p>
+              <p>등록된 알림장이 없습니다.</p>
             )}
           </div>
         </Card>

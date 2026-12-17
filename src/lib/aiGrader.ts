@@ -10,7 +10,7 @@ import { readFile } from 'fs/promises';
 import path from 'path';
 import { getClient, query, queryOne } from './db';
 import { getFileExtension, QuestionType, SCAN_FILE_TYPES } from './grading';
-import { GRADING_SYSTEM_PROMPT } from './gradingPrompt';
+import { CRITERIA_SYSTEM_PROMPT, GRADING_SYSTEM_PROMPT } from './gradingPrompt';
 
 const API_URL = `${process.env.GRADING_API_BASE_URL || 'https://api.anthropic.com'}/v1/messages`;
 export const DEFAULT_GRADING_MODEL = 'claude-sonnet-5-5';
@@ -49,20 +49,23 @@ interface AiResult {
 
 export class GradingError extends Error {}
 
+/** 로컬(/uploads/...) 또는 Vercel Blob에 저장된 파일을 읽어 Buffer로 반환 */
+async function readStoredFile(url: string, fileName: string): Promise<Buffer> {
+  if (url.startsWith('/uploads/') && !url.includes('..')) {
+    return readFile(path.join(process.cwd(), 'public', url));
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new GradingError(`파일을 불러올 수 없습니다: ${fileName}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
 /** 스캔 파일 1개를 Claude 입력 블록으로 변환 (PDF → document, 이미지 → image) */
 async function scanToBlock(url: string, fileName: string): Promise<Record<string, unknown>> {
   const ext = getFileExtension(fileName) || getFileExtension(url);
   const mediaType = SCAN_FILE_TYPES[ext];
   if (!mediaType) throw new GradingError(`지원하지 않는 답안지 형식입니다: ${fileName}`);
 
-  let data: Buffer;
-  if (url.startsWith('/uploads/') && !url.includes('..')) {
-    data = await readFile(path.join(process.cwd(), 'public', url));
-  } else {
-    const res = await fetch(url);
-    if (!res.ok) throw new GradingError(`답안지 파일을 불러올 수 없습니다: ${fileName}`);
-    data = Buffer.from(await res.arrayBuffer());
-  }
+  const data = await readStoredFile(url, fileName);
 
   if (mediaType === 'application/pdf') {
     return { type: 'document', source: { type: 'base64', media_type: mediaType, data: data.toString('base64') } };
@@ -95,6 +98,54 @@ async function shrinkImage(data: Buffer): Promise<Buffer | null> {
     console.warn('Image resize skipped (sharp unavailable):', error);
     return null;
   }
+}
+
+/** "시험 자료"(답지/루브릭)로 올린 파일 중 AI가 직접 읽을 수 있는 형식(PDF/이미지/txt)만 Claude 입력 블록으로 변환 */
+const CRITERIA_DOC_TYPES: Record<string, string> = { pdf: 'application/pdf' };
+const CRITERIA_IMAGE_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
+
+async function referenceFileToBlock(
+  fileName: string,
+  url: string
+): Promise<{ block?: Record<string, unknown>; text?: string; skipReason?: string }> {
+  const ext = getFileExtension(fileName) || getFileExtension(url);
+
+  if (ext === 'txt') {
+    const data = await readStoredFile(url, fileName);
+    return { text: data.toString('utf-8').slice(0, 20000) };
+  }
+  if (CRITERIA_DOC_TYPES[ext]) {
+    const data = await readStoredFile(url, fileName);
+    return {
+      block: {
+        type: 'document',
+        source: { type: 'base64', media_type: CRITERIA_DOC_TYPES[ext], data: data.toString('base64') },
+      },
+    };
+  }
+  if (CRITERIA_IMAGE_TYPES[ext]) {
+    const data = await readStoredFile(url, fileName);
+    const resized = await shrinkImage(data);
+    return {
+      block: {
+        type: 'image',
+        source: {
+          type: 'base64',
+          media_type: resized ? 'image/jpeg' : CRITERIA_IMAGE_TYPES[ext],
+          data: (resized ?? data).toString('base64'),
+        },
+      },
+    };
+  }
+  return {
+    skipReason: `"${fileName}" 형식은 AI가 직접 읽을 수 없습니다. (PDF 또는 사진(JPG/PNG)으로 다시 올려주시면 자동 인식됩니다)`,
+  };
 }
 
 /** base64 블록 크기 합계 (요청 한도 확인용) */
@@ -164,7 +215,42 @@ const SUBMIT_TOOL = {
   },
 };
 
-async function callClaude(content: Record<string, unknown>[]): Promise<{ result: AiResult; model: string }> {
+const CRITERIA_TOOL = {
+  name: 'submit_criteria',
+  description:
+    'Submit the extracted answer key / rubric text for each exam question, read from the attached reference material.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      questions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            questionId: { type: 'string' },
+            answerKey: {
+              type: 'string',
+              description: 'The correct answer for this question, as it should be compared against a student answer. Omit if not found in the material.',
+            },
+            rubricText: {
+              type: 'string',
+              description: 'Grading rubric / criteria for this question (written or rubric-scored items). Omit if not found.',
+            },
+          },
+          required: ['questionId'],
+        },
+      },
+    },
+    required: ['questions'],
+  },
+};
+
+/** Claude에 system prompt + tool 1개를 주고, 그 tool 호출 결과를 받아오는 공용 호출기 */
+async function callClaudeTool<T>(
+  content: Record<string, unknown>[],
+  systemPrompt: string,
+  tool: { name: string; description: string; input_schema: Record<string, unknown> }
+): Promise<{ result: T; model: string }> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     throw new GradingError('ANTHROPIC_API_KEY가 설정되지 않았습니다. .env.local(배포: Vercel 환경변수)에 키를 넣고 서버를 다시 시작하세요.');
@@ -182,9 +268,9 @@ async function callClaude(content: Record<string, unknown>[]): Promise<{ result:
       model,
       max_tokens: 16000,
       system:
-        GRADING_SYSTEM_PROMPT +
-        '\n\nWhen you are done, call the submit_grades tool exactly once with the full result (instead of writing JSON as text).',
-      tools: [SUBMIT_TOOL],
+        systemPrompt +
+        `\n\nWhen you are done, call the ${tool.name} tool exactly once with the full result (instead of writing JSON as text).`,
+      tools: [tool],
       messages: [{ role: 'user', content }],
     }),
   });
@@ -196,24 +282,28 @@ async function callClaude(content: Record<string, unknown>[]): Promise<{ result:
     if (res.status === 400 && /credit|billing|balance/i.test(msg)) {
       throw new GradingError('Anthropic 계정 크레딧이 부족합니다. Claude Console → Billing에서 충전해주세요.');
     }
-    throw new GradingError(`AI 채점 요청 실패 (${res.status}): ${msg}`);
+    throw new GradingError(`AI 요청 실패 (${res.status}): ${msg}`);
   }
 
   const blocks: { type: string; name?: string; input?: unknown; text?: string }[] = body?.content || [];
-  const toolUse = blocks.find((b) => b.type === 'tool_use' && b.name === 'submit_grades');
-  if (toolUse?.input) return { result: toolUse.input as AiResult, model };
+  const toolUse = blocks.find((b) => b.type === 'tool_use' && b.name === tool.name);
+  if (toolUse?.input) return { result: toolUse.input as T, model };
 
   // 도구 대신 텍스트로 JSON을 준 경우 대비
   const text = blocks.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
   const match = text.match(/\{[\s\S]*\}/);
   if (match) {
     try {
-      return { result: JSON.parse(match[0]) as AiResult, model };
+      return { result: JSON.parse(match[0]) as T, model };
     } catch {
       /* fall through */
     }
   }
   throw new GradingError('AI 응답을 해석할 수 없습니다. 다시 시도해주세요.');
+}
+
+function callClaude(content: Record<string, unknown>[]): Promise<{ result: AiResult; model: string }> {
+  return callClaudeTool<AiResult>(content, GRADING_SYSTEM_PROMPT, SUBMIT_TOOL);
 }
 
 function clampScore(value: unknown, max: number): number {
@@ -348,6 +438,113 @@ export async function gradeSubmission(submissionId: number): Promise<void> {
     ]);
     throw error;
   }
+}
+
+function describeQuestionsForCriteria(questions: QuestionInfo[]): string {
+  const lines: string[] = ['QUESTIONS TO FILL IN (use the attached answer key / rubric material):', ''];
+  for (const q of questions) {
+    const name = q.label ? `${q.question_no} (${q.label})` : `${q.question_no}`;
+    lines.push(
+      `- questionId: ${q.id} | area: ${q.area_name} | Q${name} | type: ${q.question_type} | max: ${Number(q.max_score)}` +
+        (q.answer_key ? ` | current answer key: ${q.answer_key}` : '') +
+        (q.rubric_text ? ` | current rubric: ${q.rubric_text}` : '')
+    );
+  }
+  return lines.join('\n');
+}
+
+function callClaudeCriteria(
+  content: Record<string, unknown>[]
+): Promise<{ result: { questions: { questionId: string; answerKey?: string; rubricText?: string }[] }; model: string }> {
+  return callClaudeTool(content, CRITERIA_SYSTEM_PROMPT, CRITERIA_TOOL);
+}
+
+export interface AutofillCriteriaResult {
+  /** 정답/루브릭 중 하나 이상이 새로 채워진 문항 수 */
+  updatedCount: number;
+  /** AI가 읽지 못해 건너뛴 파일에 대한 안내 문구 */
+  skippedFiles: string[];
+}
+
+/**
+ * "시험 자료"로 올린 답지(answer_key)/루브릭(rubric) 파일을 AI가 한 번 읽어서
+ * 영역·문항 표의 "정답 / 평가 항목"과 "루브릭" 칸을 자동으로 채워 넣음
+ * - 이미 값이 있는 칸도 AI가 다시 읽어 제안할 수 있지만, 실제 채점 기준으로 쓰이므로 선생님이 "시험 수정"에서 검수/수정하는 것을 전제로 함
+ * - AI가 찾지 못한 문항은 기존 값을 그대로 둠 (빈 값으로 덮어쓰지 않음)
+ */
+export async function autofillExamCriteria(examId: number): Promise<AutofillCriteriaResult> {
+  const files = await query<{ id: number; kind: string; file_name: string; url: string }>(
+    `SELECT id, kind, file_name, url FROM exam_files WHERE exam_id = $1 AND kind IN ('answer_key', 'rubric')
+     ORDER BY kind, created_at`,
+    [examId]
+  );
+  if (files.length === 0) {
+    throw new GradingError('먼저 "시험 자료"에 답지 또는 루브릭 파일을 올려주세요.');
+  }
+
+  const questions = await query<QuestionInfo>(
+    `SELECT q.id, q.area_id, a.name AS area_name, q.question_no, q.max_score, q.question_type, q.label,
+            q.answer_key, q.rubric_text
+     FROM exam_questions q JOIN exam_areas a ON q.area_id = a.id
+     WHERE a.exam_id = $1 ORDER BY a.order_no, q.question_no`,
+    [examId]
+  );
+  if (questions.length === 0) {
+    throw new GradingError('채점 기준을 채울 문항이 없습니다. 먼저 영역/문항을 등록해주세요.');
+  }
+
+  const content: Record<string, unknown>[] = [];
+  const skippedFiles: string[] = [];
+  for (const f of files) {
+    const { block, text, skipReason } = await referenceFileToBlock(f.file_name, f.url);
+    if (skipReason) {
+      skippedFiles.push(skipReason);
+      continue;
+    }
+    content.push({
+      type: 'text',
+      text: `Reference material (${f.kind === 'rubric' ? 'rubric' : 'answer key'}): ${f.file_name}`,
+    });
+    if (block) content.push(block);
+    else if (text) content.push({ type: 'text', text });
+  }
+
+  if (skippedFiles.length === files.length) {
+    throw new GradingError(skippedFiles.join(' '));
+  }
+  if (payloadBytes(content) > MAX_PAYLOAD_BYTES) {
+    throw new GradingError('자료 파일이 너무 커서 AI에 보낼 수 없습니다. 더 작은 파일로 다시 올려주세요.');
+  }
+
+  content.push({ type: 'text', text: describeQuestionsForCriteria(questions) });
+
+  const { result } = await callClaudeCriteria(content);
+  const byId = new Map<string, { answerKey?: string; rubricText?: string }>();
+  for (const r of result.questions || []) byId.set(String(r.questionId), r);
+
+  let updatedCount = 0;
+  for (const q of questions) {
+    const r = byId.get(String(q.id));
+    const newAnswerKey = r?.answerKey?.trim();
+    const newRubric = r?.rubricText?.trim();
+    if (!newAnswerKey && !newRubric) continue;
+
+    const sets: string[] = [];
+    const values: (string | number)[] = [];
+    if (newAnswerKey) {
+      values.push(newAnswerKey);
+      sets.push(`answer_key = $${values.length}`);
+    }
+    if (newRubric) {
+      values.push(newRubric);
+      sets.push(`rubric_text = $${values.length}`);
+    }
+    values.push(q.id);
+    await query(`UPDATE exam_questions SET ${sets.join(', ')} WHERE id = $${values.length}`, values);
+    updatedCount++;
+  }
+
+  return { updatedCount, skippedFiles };
 }
 
 /**

@@ -32,7 +32,7 @@ export async function PUT(
 
   const childId = await getOwningChildId(noteId);
   if (childId === null) {
-    return NextResponse.json({ success: false, error: '수업일지를 찾을 수 없습니다.' }, { status: 404 });
+    return NextResponse.json({ success: false, error: '알림장을 찾을 수 없습니다.' }, { status: 404 });
   }
   if (!(await canManageChild(session, childId))) {
     return NextResponse.json({ success: false, error: '접근 권한이 없습니다.' }, { status: 403 });
@@ -41,30 +41,35 @@ export async function PUT(
   try {
     const body = await req.json();
     const date = body.date ? new Date(body.date) : null;
-    const subject = String(body.subject || '').trim();
     const content = String(body.content || '').trim();
     const teacherName = String(body.teacher || session.user.name || '선생님').trim();
     const attachments: string[] | null = Array.isArray(body.attachments)
       ? body.attachments.filter((a: unknown) => typeof a === 'string' && a.trim())
       : null;
 
-    if (!date || !subject || !content) {
+    if (!date || !content) {
       return NextResponse.json(
-        { success: false, error: '날짜, 과목, 내용을 입력해주세요.' },
+        { success: false, error: '날짜와 내용을 입력해주세요.' },
         { status: 400 }
       );
     }
 
     const row = await queryOne<NoteRow>(
-      `UPDATE notes SET date = $1, subject = $2, content = $3, teacher = $4, attachments = $5
-       WHERE id = $6 RETURNING *`,
-      [date, subject, content, teacherName, attachments, noteId]
+      `UPDATE notes SET date = $1, content = $2, teacher = $3, attachments = $4
+       WHERE id = $5 RETURNING *`,
+      [date, content, teacherName, attachments, noteId]
     );
 
     return NextResponse.json({ success: true, data: mapNote(row!) });
   } catch (error) {
+    if ((error as { code?: string })?.code === '23505') {
+      return NextResponse.json(
+        { success: false, error: '해당 날짜에 이미 작성된 알림장이 있습니다.' },
+        { status: 409 }
+      );
+    }
     console.error('Update note error:', error);
-    return NextResponse.json({ success: false, error: '수업일지를 수정할 수 없습니다.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: '알림장을 수정할 수 없습니다.' }, { status: 500 });
   }
 }
 
@@ -88,7 +93,7 @@ export async function DELETE(
 
   const childId = await getOwningChildId(noteId);
   if (childId === null) {
-    return NextResponse.json({ success: false, error: '수업일지를 찾을 수 없습니다.' }, { status: 404 });
+    return NextResponse.json({ success: false, error: '알림장을 찾을 수 없습니다.' }, { status: 404 });
   }
   if (!(await canManageChild(session, childId))) {
     return NextResponse.json({ success: false, error: '접근 권한이 없습니다.' }, { status: 403 });

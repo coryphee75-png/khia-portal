@@ -48,7 +48,7 @@ export function Header() {
                   {session.user.role === 'parent' && (
                     <>
                       <Link href={ROUTES.HOMEWORKS}>숙제</Link>
-                      <Link href={ROUTES.NOTES}>수업일지</Link>
+                      <Link href={ROUTES.NOTES}>알림장</Link>
                       <Link href={ROUTES.EVALUATIONS}>평가</Link>
                       <Link href={ROUTES.ALBUMS}>앨범</Link>
                       <Link href={ROUTES.LINK_CHILD}>자녀 추가 등록</Link>

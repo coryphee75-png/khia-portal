@@ -8,7 +8,7 @@ import styles from './page.module.css';
 import { Note } from '@/types';
 
 /**
- * 수업일지 페이지
+ * 알림장 페이지
  */
 export default function NotesPage() {
   const { data: session } = useSession();
@@ -20,7 +20,7 @@ export default function NotesPage() {
     const fetchNotes = async () => {
       try {
         const response = await fetch('/api/parent/notes');
-        if (!response.ok) throw new Error('수업일지를 불러올 수 없습니다.');
+        if (!response.ok) throw new Error('알림장을 불러올 수 없습니다.');
         const data = await response.json();
         setNotes(data.data || []);
       } catch (error) {
@@ -53,7 +53,7 @@ export default function NotesPage() {
 
   return (
     <div className={styles.container}>
-      <h1>수업일지</h1>
+      <h1>알림장</h1>
 
       {isLoading ? (
         <div className={styles.loading}>로딩 중...</div>
@@ -70,8 +70,7 @@ export default function NotesPage() {
                     onClick={() => setSelectedNote(note)}
                   >
                     <div className={styles.noteCard}>
-                      <h4>{note.subject}</h4>
-                      <p className={styles.teacher}>선생님: {note.teacher}</p>
+                      <h4>{note.teacher} 선생님</h4>
                       <p className={styles.content}>{note.content}</p>
                       {note.attachments && note.attachments.length > 0 && (
                         <div className={styles.attachments}>
@@ -87,7 +86,7 @@ export default function NotesPage() {
         </div>
       ) : (
         <Card>
-          <p className={styles.emptyMessage}>수업일지가 없습니다.</p>
+          <p className={styles.emptyMessage}>작성된 알림장이 없습니다.</p>
         </Card>
       )}
 
@@ -98,10 +97,8 @@ export default function NotesPage() {
             <button className={styles.closeBtn} onClick={() => setSelectedNote(null)}>
               ✕
             </button>
-            <h2>{selectedNote.subject}</h2>
-            <p className={styles.modalMeta}>
-              {new Date(selectedNote.date).toLocaleDateString()} • {selectedNote.teacher}
-            </p>
+            <h2>{new Date(selectedNote.date).toLocaleDateString()}</h2>
+            <p className={styles.modalMeta}>{selectedNote.teacher} 선생님</p>
             <p className={styles.modalContent}>{selectedNote.content}</p>
             {selectedNote.attachments && selectedNote.attachments.length > 0 && (
               <div className={styles.modalAttachments}>

@@ -69,7 +69,7 @@ const CHILD_SELECT = `
  * PATCH /api/admin/children/[id]
  * 학생 정보 수정 - 관리자 전용
  * 이름/학년/반 번호를 고치거나, 반을 이동하거나(classId), 연결된 학부모를 바꿀 수 있음(parentId).
- * 숙제/수업일지/평가/앨범/댓글은 전부 이 학생의 id(child_id)를 기준으로 저장되어 있어서,
+ * 숙제/알림장/평가/앨범/댓글은 전부 이 학생의 id(child_id)를 기준으로 저장되어 있어서,
  * 반이나 학부모가 바뀌어도 기존 기록은 삭제/재생성 없이 그대로 유지됩니다 - children 행만 갱신합니다.
  * studentEmail을 함께 보내면 로그인 계정도 같이 처리합니다: 아직 로그인 계정이 없는 학생이면 새로 만들고
  * (이때 studentPassword 4자 이상 필수), 이미 있으면 아이디/비밀번호를 갱신합니다(studentPassword를 비워두면
@@ -207,7 +207,7 @@ export async function PATCH(
 /**
  * DELETE /api/admin/children/[id]
  * 학생(자녀) 삭제 - 관리자 전용
- * 학생을 완전히 삭제합니다. 이 학생의 숙제/수업일지/평가/앨범/댓글 기록도 함께 삭제되며(children 삭제 시
+ * 학생을 완전히 삭제합니다. 이 학생의 숙제/알림장/평가/앨범/댓글 기록도 함께 삭제되며(children 삭제 시
  * 자동 연쇄 삭제, db/schema.sql의 ON DELETE CASCADE), 학생 본인 로그인 계정이 있었다면 그 계정도 함께
  * 삭제합니다. 되돌릴 수 없는 작업이므로 프론트엔드에서 확인 절차를 거친 뒤 호출해야 합니다.
  */

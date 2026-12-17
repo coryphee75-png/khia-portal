@@ -60,19 +60,19 @@ CREATE TABLE IF NOT EXISTS homeworks (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 수업일지
+-- 알림장 (Note) - 학생마다 하루에 한 건만 작성 가능
 CREATE TABLE IF NOT EXISTS notes (
   id SERIAL PRIMARY KEY,
   child_id INTEGER NOT NULL REFERENCES children(id) ON DELETE CASCADE,
-  date TIMESTAMPTZ NOT NULL,
-  subject VARCHAR(50) NOT NULL,
+  date DATE NOT NULL,
   content TEXT NOT NULL,
   teacher VARCHAR(100) NOT NULL,
   attachments TEXT[],
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (child_id, date)
 );
 
--- 수업일지 댓글 (학부모 ↔ 담임선생님 소통)
+-- 알림장 댓글 (학부모 ↔ 담임선생님 소통)
 CREATE TABLE IF NOT EXISTS note_comments (
   id SERIAL PRIMARY KEY,
   note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,

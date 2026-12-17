@@ -13,7 +13,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 /**
- * 수업일지 댓글 스레드 - 학부모 ↔ 담임선생님 소통
+ * 알림장 댓글 스레드 - 학부모 ↔ 담임선생님 소통
  * 부모 컴포넌트가 펼쳤을 때만 마운트되도록 사용 (lazy fetch)
  */
 export function CommentThread({ noteId }: { noteId: string }) {

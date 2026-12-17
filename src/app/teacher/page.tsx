@@ -99,22 +99,25 @@ export default function TeacherDashboardPage() {
           </div>
         </Card>
 
-        {/* 최근 작성한 수업일지 */}
-        <Card variant="elevated" title="최근 작성한 수업일지">
+        {/* 최근 작성한 알림장 */}
+        <Card variant="elevated" title="최근 작성한 알림장">
           <div className={styles.itemList}>
             {dashboardData?.recentNotes && dashboardData.recentNotes.length > 0 ? (
               <ul>
                 {dashboardData.recentNotes.map((note) => (
                   <li key={note.id}>
-                    <div className={styles.itemTitle}>{note.subject}</div>
+                    <div className={styles.itemTitle}>
+                      {note.content.slice(0, 30)}
+                      {note.content.length > 30 ? '...' : ''}
+                    </div>
                     <div className={styles.itemMeta}>
-                      {new Date(note.date).toLocaleDateString()}
+                      {new Date(note.date).toLocaleDateString()} · {note.teacher}
                     </div>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p>최근 작성한 수업일지가 없습니다.</p>
+              <p>최근 작성한 알림장이 없습니다.</p>
             )}
           </div>
         </Card>

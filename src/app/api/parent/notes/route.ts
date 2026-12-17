@@ -6,7 +6,7 @@ import { NoteRow, mapNote } from '@/lib/mappers';
 
 /**
  * GET /api/parent/notes
- * 학부모의 자녀 수업일지 조회
+ * 학부모의 자녀 알림장 조회
  */
 export async function GET(req: NextRequest): Promise<NextResponse<ApiResponse<Note[]>>> {
   try {
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest): Promise<NextResponse<ApiResponse<No
   } catch (error) {
     console.error('Notes API error:', error);
     return NextResponse.json(
-      { success: false, error: '수업일지를 불러올 수 없습니다.' },
+      { success: false, error: '알림장을 불러올 수 없습니다.' },
       { status: 500 }
     );
   }

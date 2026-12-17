@@ -83,7 +83,7 @@ export default function AdminUsersPage() {
   const [studentErr, setStudentErr] = useState('');
 
   // 학생 정보 수정 (이름/학년/반 번호/학부모/배정 반) - 반을 옮기거나 학부모를 바꿔도
-  // 숙제/수업일지/평가/앨범 기록은 학생 id 기준으로 저장되어 있어서 그대로 유지됨
+  // 숙제/알림장/평가/앨범 기록은 학생 id 기준으로 저장되어 있어서 그대로 유지됨
   const [editingChildId, setEditingChildId] = useState<string | null>(null);
   const [childEditForm, setChildEditForm] = useState({
     name: '',
@@ -400,7 +400,7 @@ export default function AdminUsersPage() {
   const deleteChild = async (id: string, name: string) => {
     if (
       !confirm(
-        `${name} 학생을 삭제할까요?\n이 학생의 숙제·수업일지·평가·앨범·댓글 기록이 모두 함께 삭제되며, 되돌릴 수 없습니다. 학생 로그인 계정이 있다면 그 계정도 함께 삭제됩니다.`
+        `${name} 학생을 삭제할까요?\n이 학생의 숙제·알림장·평가·앨범·댓글 기록이 모두 함께 삭제되며, 되돌릴 수 없습니다. 학생 로그인 계정이 있다면 그 계정도 함께 삭제됩니다.`
       )
     )
       return;
@@ -755,7 +755,7 @@ export default function AdminUsersPage() {
         <h2 className={styles.sectionTitle}>학생 목록 ({children.length}명)</h2>
         <p className={styles.unassigned}>
           이름/학년/반 번호를 고치거나, 반을 옮기거나(담당 선생님이 자동으로 바뀝니다), 연결된 학부모를 바꿀 수
-          있어요. 기존 숙제·수업일지·평가·앨범 기록은 학생 정보가 바뀌어도 그대로 유지됩니다. "수정" 화면의
+          있어요. 기존 숙제·알림장·평가·앨범 기록은 학생 정보가 바뀌어도 그대로 유지됩니다. "수정" 화면의
           로그인 계정 칸에 아이디/비밀번호를 입력하고 저장하면, 로그인 계정이 없던 학생은 새로 발급되고 이미
           있는 학생은 아이디/비밀번호가 바뀝니다.
         </p>

@@ -54,6 +54,40 @@ export const GRADE_COLORS: Record<string, string> = {
 // 등급 레벨
 export const GRADE_LEVELS = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D', 'F'] as const;
 
+// 숙제 카테고리 (영어 전문 학원 - 이 목록 외 과목은 사용하지 않음)
+export const HOMEWORK_CATEGORIES = [
+  'Vocabulary',
+  'Anchor',
+  'AR',
+  'Workbook',
+  'Reading Comprehension',
+] as const;
+
+// 영역(과목) 구분 (영어 전문 학원 - 이 목록 외 과목은 사용하지 않음)
+export const SUBJECT_AREAS = [
+  'Voca',
+  'Reading',
+  'Grammar',
+  'Writing',
+  'Speaking',
+  'Listening',
+] as const;
+
+/**
+ * 점수(0~100)를 기준으로 등급을 자동 계산합니다. (성적표 자동 생성용)
+ */
+export function gradeFromScore(score: number): string {
+  if (Number.isNaN(score)) return '';
+  if (score >= 97) return 'A+';
+  if (score >= 93) return 'A';
+  if (score >= 90) return 'B+';
+  if (score >= 87) return 'B';
+  if (score >= 83) return 'C+';
+  if (score >= 80) return 'C';
+  if (score >= 70) return 'D';
+  return 'F';
+}
+
 // 사용자 역할
 export const USER_ROLES = {
   PARENT: 'parent',

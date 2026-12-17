@@ -37,7 +37,7 @@ export interface ManageClassData {
 
 /**
  * GET /api/content/classes/[id]
- * 반 콘텐츠 관리 화면용 데이터 (반의 학생별 숙제/수업일지/평가/앨범 전체) - admin 또는 담당 선생님 전용
+ * 반 콘텐츠 관리 화면용 데이터 (반의 학생별 숙제/알림장/평가/앨범 전체) - admin 또는 담당 선생님 전용
  */
 export async function GET(
   req: NextRequest,
