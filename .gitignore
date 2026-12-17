@@ -42,3 +42,6 @@ next-env.d.ts
 
 # uploaded files (local dev storage - not for production, see PROGRESS.md)
 /public/uploads
+
+# scratch/backup files, not part of the app (breaks production type-check)
+_revert_tmp/
